@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" class="locked">
+<head>
+<meta charset="utf-8">
+<title>X Chauffeurs Name Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="XC Name Board">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<script src="config.js"></script>
+<style>
+@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/cg-600.ttf) format("truetype")}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif;color:#F7F5F0;background:radial-gradient(ellipse at 50% 38%,#0d0d0d 0%,#050505 60%,#000 100%)}
+.board{position:absolute;inset:0;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.frame{position:relative;width:100%;height:100%;border-radius:14px;padding:2px;
+  background:linear-gradient(135deg,#9E7B2F 0%,#F0D27A 28%,#A68232 52%,#F0D27A 78%,#9E7B2F 100%)}
+.inner{width:100%;height:100%;border-radius:12px;background:#050505;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(8px,3.2vmin,36px);padding:clamp(8px,2.5vmin,28px) 4vw;overflow:hidden}
+.logo{flex:0 0 auto;width:min(42dvh,66vw,62vmin);height:min(42dvh,66vw,62vmin);max-width:420px;max-height:420px;object-fit:contain;display:block;
+  filter:drop-shadow(0 0 clamp(8px,2.4vmin,26px) rgba(200,162,74,.28))}
+.nameWrap{flex:0 1 auto;width:100%;max-width:92%;display:flex;align-items:center;justify-content:center;text-align:center;min-height:0}
+#name{font-weight:600;color:#F7F5F0;line-height:1.08;letter-spacing:.02em;white-space:nowrap;text-shadow:0 2px 18px rgba(0,0,0,.6);
+  font-size:12vmin;overflow-wrap:normal}
+#name.wrap{white-space:normal;text-wrap:balance}
+.rule{flex:0 0 auto;width:55%;max-width:640px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,#D8B45A 20%,#F5DA8B 50%,#D8B45A 80%,transparent)}
+.empty #name{color:rgba(247,245,240,.55);font-size:5vmin!important;letter-spacing:.08em}
+/* discreet UI */
+.ui{position:absolute;z-index:5;display:flex;gap:10px;transition:opacity .45s ease;opacity:0;pointer-events:none}
+.ui.show{opacity:.7;pointer-events:auto}
+.ui.tl{top:max(22px,calc(env(safe-area-inset-top) + 16px));left:max(22px,calc(env(safe-area-inset-left) + 16px))}
+.ui.br{bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px));right:max(22px,calc(env(safe-area-inset-right) + 16px))}
+.btn{font:600 15px/1 Georgia,serif;letter-spacing:.06em;color:#E9CF86;background:rgba(0,0,0,.55);border:1px solid rgba(200,162,74,.55);border-radius:999px;padding:11px 16px;cursor:pointer;min-height:40px}
+.btn:active{background:rgba(200,162,74,.25)}
+.modal{position:absolute;inset:0;z-index:10;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.card{width:min(520px,100%);background:#0b0b0b;border:1px solid #C8A24A;border-radius:14px;padding:22px;text-align:left}
+.card h2{font-size:24px;color:#F0D27A;margin-bottom:6px}
+.card p{font:14px/1.45 Georgia,serif;color:#cfc8b6;margin-bottom:14px}
+.card input{width:100%;font:600 20px Georgia,serif;padding:12px 14px;background:#000;color:#F7F5F0;border:1px solid #6e5920;border-radius:10px;margin-bottom:12px;-webkit-user-select:text;user-select:text;outline:none}
+.card input:focus{border-color:#F0D27A}
+.card .row{display:flex;gap:10px;flex-wrap:wrap}
+.card .btn.pri{background:linear-gradient(135deg,#9E7B2F,#F0D27A);color:#111;border:0}
+.msg{font:13px/1.4 Georgia,serif;color:#e8a49a;min-height:18px;margin-top:10px}
+.hint{font:12px/1.4 Georgia,serif;color:#8d866f;margin-top:10px}
+/* ---------- PIN gate ---------- */
+html.locked body>.board,html.locked body>.ui,html.locked body>.modal{visibility:hidden!important}
+html.locked body>.modal{display:none!important}
+html:not(.locked) #pinGate{display:none!important}
+#pinGate{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(8px,2.2vh,20px);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 50% 38%,#0d0d0d 0%,#050505 60%,#000 100%);text-align:center}
+#pinGate .pinLeft{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vh,18px)}
+#pinGate .pinLogo{width:min(17vh,26vw,130px);height:min(17vh,26vw,130px);object-fit:contain;filter:drop-shadow(0 0 18px rgba(200,162,74,.28))}
+#pinGate .pinTitle{font-size:clamp(20px,4.4vh,32px);letter-spacing:.08em;color:#F0D27A;font-weight:600}
+#pinGate .pinRule{width:min(220px,50vw);height:1px;background:linear-gradient(90deg,transparent,#D8B45A 20%,#F5DA8B 50%,#D8B45A 80%,transparent)}
+.pinDots{position:relative;display:flex;gap:18px;padding:6px 10px;cursor:text}
+.pinDots span{width:16px;height:16px;border-radius:50%;border:1.5px solid #C8A24A;transition:background .15s,box-shadow .15s}
+.pinDots span.on{background:linear-gradient(135deg,#F0D27A,#A68232);box-shadow:0 0 10px rgba(240,210,122,.45)}
+#pinInput{position:absolute;inset:0;outline:none;appearance:none;-webkit-appearance:none;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;-webkit-user-select:text;user-select:text}
+.pinPad{display:grid;grid-template-columns:repeat(3,clamp(54px,9vh,74px));gap:clamp(6px,1.4vh,12px)}
+.pinPad button{height:clamp(46px,8.2vh,66px);border-radius:50%;border:1px solid rgba(200,162,74,.5);background:rgba(255,255,255,.02);
+  color:#F7F5F0;font:600 clamp(22px,4vh,30px)/1 "Cormorant Garamond",Georgia,serif;cursor:pointer}
+.pinPad button:active{background:rgba(200,162,74,.25)}
+.pinPad button.alt{font-size:clamp(14px,2.4vh,18px);color:#E9CF86;border-color:transparent}
+#pinMsg{font:clamp(13px,2.2vh,16px)/1.3 Georgia,serif;color:#e8a49a;min-height:1.3em;letter-spacing:.04em}
+.pinShake{animation:pinShake .4s}
+@keyframes pinShake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media (orientation:landscape) and (max-height:480px){
+  #pinGate{flex-direction:row;gap:5vw}
+  #pinGate .pinLeft{gap:10px}
+  #pinGate .pinLogo{width:min(26vh,110px);height:min(26vh,110px)}
+}
+</style>
+</head>
+<body>
+<div id="pinGate" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="pinLeft">
+    <img class="pinLogo" src="assets/x-logo.png" alt="X Chauffeurs" width="512" height="512" decoding="async">
+    <div class="pinTitle" id="pinTitle">Enter 4-digit PIN</div>
+    <div class="pinRule"></div>
+    <div class="pinDots" id="pinDots" aria-hidden="true"><span></span><span></span><span></span><span></span>
+      <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4-digit chauffeur PIN" enterkeyhint="go">
+    </div>
+    <div id="pinMsg" role="status" aria-live="polite"></div>
+  </div>
+  <div class="pinPad" id="pinPad">
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+    <button type="button" class="alt" data-k="clear" aria-label="Clear">Clear</button><button type="button" data-k="0">0</button><button type="button" class="alt" data-k="del" aria-label="Delete">&#9003;</button>
+  </div>
+</div>
+
+<main class="board empty" id="board">
+  <div class="frame"><div class="inner">
+    <img class="logo" id="logo" src="assets/x-logo.png" alt="X Chauffeurs" width="512" height="512" decoding="async">
+    <div class="nameWrap" id="nameWrap"><div id="name">Tap to enter name</div></div>
+    <div class="rule"></div>
+  </div></div>
+</main>
+
+<div class="ui tl" id="uiTl"><button class="btn" id="editBtn" type="button" aria-label="Change passenger name or booking">Name / Booking</button></div>
+<div class="ui br" id="uiBr"><button class="btn" id="fsBtn" type="button" aria-label="Full screen">Full screen</button></div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <form class="card" id="form" autocomplete="off">
+    <h2 id="mt">Passenger name or Booking ID</h2>
+    <p>Type a Logistifie booking number (e.g. 206447) or the passenger's name.</p>
+    <input id="q" type="text" inputmode="text" enterkeyhint="go" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="206447  or  Ms. Olivia Bennett">
+    <div class="row"><button class="btn pri" type="submit">Show on board</button><button class="btn" type="button" id="cancel">Cancel</button></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="hint" id="hint"></div>
+  </form>
+</div>
+
+<script>
+(function(){
+"use strict";
+var API="https://api.logistifie.com/api/v1/namecard/download/";
+var $=function(i){return document.getElementById(i)};
+var nameEl=$("name"),board=$("board"),wrap=$("nameWrap");
+var caseMode="title";
+
+/* ---------- name display ---------- */
+function titleCase(s){
+  return s.toLowerCase().replace(/(^|[\s\-'’.])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase()})
+    .replace(/\bMc([a-z])/g,function(m,c){return "Mc"+c.toUpperCase()});
+}
+function fmt(s){
+  s=(s||"").replace(/\s+/g," ").trim();
+  if(caseMode==="upper")return s.toUpperCase();
+  if(caseMode==="as-is")return s;
+  /* title mode: re-case if any word is ALL CAPS or lower-case */
+  var bad=s.split(" ").some(function(w){var l=w.replace(/[^A-Za-zÀ-ÿ]/g,"");return l.length>1&&l===l.toUpperCase()||/^[a-zà-ÿ]/.test(w)});
+  return bad?titleCase(s):s;
+}
+function fit(){
+  var maxW=wrap.clientWidth*0.98, innerH=wrap.parentNode.clientHeight;
+  var logo=$("logo").getBoundingClientRect().height;
+  var availH=Math.max(40,innerH-logo-Math.min(innerH*.2,90)-24);
+  var vm=Math.min(window.innerWidth,window.innerHeight);
+  var max=Math.min(Math.max(vm*0.2,window.innerWidth*0.12),230), min=Math.max(18,max*0.2);
+  function run(w){
+    nameEl.classList.toggle("wrap",w);nameEl.style.maxWidth=w?maxW+"px":"";
+    var lo=min,hi=max,fs=min,ok=false;
+    for(var i=0;i<14;i++){var mid=(lo+hi)/2;nameEl.style.fontSize=mid+"px";
+      if(nameEl.scrollWidth<=maxW+1&&nameEl.scrollHeight<=availH){fs=mid;lo=mid;ok=true}else hi=mid}
+    return fs}
+  var one=run(false),two=run(true);
+  var spaced=/\s/.test(nameEl.textContent);
+  if(spaced&&two>one*1.15){nameEl.style.fontSize=two+"px";nameEl.classList.add("wrap");nameEl.style.maxWidth=maxW+"px"}
+  else{nameEl.classList.remove("wrap");nameEl.style.maxWidth="";nameEl.style.fontSize=one+"px";
+    if(nameEl.scrollWidth>maxW+1){nameEl.classList.add("wrap");nameEl.style.maxWidth=maxW+"px";nameEl.style.fontSize=two+"px"}}
+}
+function setName(raw,save){
+  var t=fmt(raw);
+  if(!t){board.classList.add("empty");nameEl.textContent="Tap to enter name";fit();return}
+  board.classList.remove("empty");nameEl.textContent=t;document.title=t+" – X Chauffeurs";
+  if(save){try{localStorage.setItem("xcNameBoard",raw)}catch(e){}}
+  fit();
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+}
+window.addEventListener("resize",fit);window.addEventListener("orientationchange",function(){setTimeout(fit,150)});
+$("logo").addEventListener("load",fit);
+
+/* ---------- Logistifie lookup (client-side, PDF text) ---------- */
+var pdfReady=null;
+function loadPdfjs(){
+  if(pdfReady)return pdfReady;
+  pdfReady=new Promise(function(res,rej){
+    var s=document.createElement("script");s.src="vendor/pdf.min.js";
+    s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc="vendor/pdf.worker.min.js";res(window.pdfjsLib)};
+    s.onerror=function(){rej(new Error("Could not load PDF reader"))};document.head.appendChild(s)});
+  return pdfReady;
+}
+function lookup(id){
+  return fetch(API+encodeURIComponent(id),{cache:"no-store"}).then(function(r){
+    if(!r.ok)throw new Error("Booking "+id+" not found ("+r.status+")");return r.arrayBuffer()})
+  .then(function(buf){return loadPdfjs().then(function(lib){return lib.getDocument({data:buf}).promise})})
+  .then(function(doc){return doc.getPage(1)}).then(function(p){return p.getTextContent()})
+  .then(function(tc){
+    var lines=[],y=null,cur="";
+    tc.items.forEach(function(it){var s=it.str;if(!s||!s.trim())return;
+      var yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3&&cur){lines.push(cur);cur=""}y=yy;cur+=(cur?" ":"")+s.trim()});
+    if(cur)lines.push(cur);
+    lines=lines.filter(function(l){return !/powered by tcpdf|tcpdf\.org/i.test(l)});
+    var nm=lines.join(" ").replace(/\s+/g," ").trim();
+    if(!nm)throw new Error("No passenger name found on booking "+id);return nm});
+}
+function apply(input,save){
+  input=(input||"").trim();
+  if(!input)return Promise.resolve();
+  var m=input.match(/^#?\s*(\d{4,9})$/);
+  if(m){setName("Loading…",false);
+    return lookup(m[1]).then(function(n){setName(n,false);try{localStorage.setItem("xcNameBoard",n)}catch(e){}return n})
+      .catch(function(e){board.classList.add("empty");nameEl.textContent=e.message;fit();throw e})}
+  setName(input,save!==false);return Promise.resolve(input);
+}
+
+/* ---------- discreet UI ---------- */
+var uis=[$("uiTl"),$("uiBr")],hideT;
+var fsEl=document.documentElement;
+var canFs=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen);
+var standalone=window.navigator.standalone||matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+if(!canFs||standalone)$("fsBtn").style.display="none";
+function showUi(){uis.forEach(function(u){u.classList.add("show")});clearTimeout(hideT);hideT=setTimeout(hideUi,3500)}
+function hideUi(){uis.forEach(function(u){u.classList.remove("show")})}
+board.addEventListener("click",function(){if($("modal").classList.contains("open"))return;showUi();wake()});
+document.addEventListener("mousemove",function(){if(!document.fullscreenElement)showUi()});
+$("fsBtn").addEventListener("click",function(e){e.stopPropagation();
+  var f=document.fullscreenElement||document.webkitFullscreenElement;
+  try{if(f){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+  else{var p=(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl,{navigationUI:"hide"});if(p&&p.catch)p.catch(function(){})}}catch(x){}
+  wake();hideUi();setTimeout(fit,300)});
+["fullscreenchange","webkitfullscreenchange"].forEach(function(ev){document.addEventListener(ev,function(){hideUi();setTimeout(fit,250)})});
+function openModal(){hideUi();$("modal").classList.add("open");$("msg").textContent="";var q=$("q");q.value="";setTimeout(function(){q.focus()},50)}
+function closeModal(){$("modal").classList.remove("open")}
+$("editBtn").addEventListener("click",function(e){e.stopPropagation();openModal()});
+$("cancel").addEventListener("click",closeModal);
+$("form").addEventListener("submit",function(e){e.preventDefault();var v=$("q").value;$("msg").textContent="";
+  apply(v,true).then(function(){closeModal();$("q").blur();wake()}).catch(function(err){$("msg").textContent=err.message+" – check the number or type the name instead."})});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal()});
+if(!canFs&&!standalone)$("hint").textContent="iPhone tip: tap Share → Add to Home Screen, then open it from the home screen for a bar-free board.";
+
+/* ---------- wake lock ---------- */
+var lock=null;
+function wake(){try{if("wakeLock" in navigator&&document.visibilityState==="visible"&&!lock){
+  navigator.wakeLock.request("screen").then(function(l){lock=l;l.addEventListener("release",function(){lock=null})}).catch(function(){})}}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")wake()});
+wake();document.addEventListener("touchstart",wake,{once:true,passive:true});
+
+/* ---------- start-up (runs only after the PIN gate unlocks) ---------- */
+function startBoard(){
+var qs=new URLSearchParams(location.search);
+var c=(qs.get("case")||"").toLowerCase();if(c==="upper"||c==="title"||c==="as-is")caseMode=c;
+var nm=qs.get("name"),bk=qs.get("booking")||qs.get("id");
+/* short URL style: ?206447 (bare booking ID right after "?") */
+if(!bk){qs.forEach(function(v,k){if(!bk&&!v&&/^\d{4,9}$/.test(k))bk=k})}
+if(!bk&&/^\d{4,9}$/.test(location.search.slice(1)))bk=location.search.slice(1);
+if(nm){setName(nm,false)}
+else if(bk){apply(bk,false).catch(function(){})}
+else{var last="";try{last=localStorage.getItem("xcNameBoard")||""}catch(e){}if(last)setName(last,false);else{setName("",false);setTimeout(showUi,300)}}
+if(board.classList.contains("empty"))board.addEventListener("click",openModal,{once:true});
+setTimeout(showUi,400);
+}
+
+/* ---------- 4-digit chauffeur PIN gate ---------- */
+(function(){
+var AUTH_KEY="xc_nb_auth_v1";
+var cfgHash=String((window.XC_NB_CONFIG&&window.XC_NB_CONFIG.pinHash)||"").toLowerCase();
+var gate=$("pinGate"),inp=$("pinInput"),dots=$("pinDots").querySelectorAll("span"),msg=$("pinMsg"),busy=false,started=false;
+function unlock(){
+  if(started)return;started=true;
+  document.documentElement.classList.remove("locked");
+  if(gate&&gate.parentNode)gate.parentNode.removeChild(gate);
+  startBoard();fit();
+}
+function sha256(str){
+  if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.reject(new Error("no crypto"));
+  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(str)).then(function(b){
+    return Array.prototype.map.call(new Uint8Array(b),function(x){return("0"+x.toString(16)).slice(-2)}).join("")});
+}
+var saved="";try{saved=(localStorage.getItem(AUTH_KEY)||"").toLowerCase()}catch(e){}
+if(cfgHash&&saved&&saved===cfgHash){unlock();return}
+try{if(saved)localStorage.removeItem(AUTH_KEY)}catch(e){}
+if(!cfgHash){msg.textContent="";return} /* no config -> stays locked, reveals nothing */
+
+function paint(){var n=inp.value.length;for(var i=0;i<dots.length;i++)dots[i].classList.toggle("on",i<n)}
+function focusPin(){try{inp.focus({preventScroll:true})}catch(e){inp.focus()}}
+function fail(){inp.value="";paint();msg.textContent="Incorrect PIN";
+  var d=$("pinDots");d.classList.remove("pinShake");void d.offsetWidth;d.classList.add("pinShake");focusPin()}
+function check(){
+  if(busy)return;var v=inp.value;
+  if(!/^\d{4}$/.test(v))return;busy=true;
+  sha256("xc-nb-v1:"+v).then(function(h){
+    busy=false;
+    if(h===cfgHash){try{localStorage.setItem(AUTH_KEY,h)}catch(e){}msg.textContent="";unlock()}
+    else fail();
+  }).catch(function(){busy=false;inp.value="";paint();msg.textContent="Please open this page over a secure (https) link.";focusPin()});
+}
+inp.addEventListener("input",function(){inp.value=inp.value.replace(/\D/g,"").slice(0,4);if(inp.value)msg.textContent=msg.textContent==="Incorrect PIN"?"":msg.textContent;paint();if(inp.value.length===4)check()});
+inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check()}});
+$("pinPad").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b||busy)return;var k=b.getAttribute("data-k");
+  if(k==="clear")inp.value="";
+  else if(k==="del")inp.value=inp.value.slice(0,-1);
+  else if(inp.value.length<4)inp.value+=k;
+  if(msg.textContent==="Incorrect PIN")msg.textContent="";
+  paint();focusPin();if(inp.value.length===4)check();
+});
+gate.addEventListener("click",focusPin);
+setTimeout(focusPin,100);
+})();
+})();
+</script>
+</body>
+</html>
